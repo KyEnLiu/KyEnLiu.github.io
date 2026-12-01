@@ -1,0 +1,15 @@
+---
+import type I18nKey from "../../i18n/i18nKey";
+import { SITE_LANGS } from "../../i18n/lang";
+import { i18nFor } from "../../i18n/translation";
+
+/**
+ * Renders a UI string in every switchable language; CSS (Layout.astro) shows only
+ * the one matching `<html data-lang>`.
+ */
+interface Props {
+	i18nKey: I18nKey;
+}
+const { i18nKey } = Astro.props;
+---
+{SITE_LANGS.map((lang) => <span class={`lang-${lang}`}>{i18nFor(lang, i18nKey)}</span>)}

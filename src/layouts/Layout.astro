@@ -16,19 +16,22 @@ import {
 	PAGE_WIDTH,
 } from "../constants/constants";
 import { defaultFavicons } from "../constants/icon";
+import { LANG_STORAGE_KEY, SITE_LANGS, toSiteLang } from "../i18n/lang";
 import type { Favicon } from "../types/config";
 import { pathsEqual, url } from "../utils/url-utils";
 import "katex/dist/katex.css";
 
 interface Props {
 	title?: string;
+	titleEn?: string; // English title of the page content (e.g. a translated post)
 	banner?: string;
 	description?: string;
 	lang?: string;
 	setOGTypeArticle?: boolean;
 }
 
-let { title, banner, description, lang, setOGTypeArticle } = Astro.props;
+let { title, titleEn, banner, description, lang, setOGTypeArticle } =
+	Astro.props;
 
 // apply a class to the body element to decide the height of the banner, only used for initial page load
 // Swup can update the body for each page visit, but it's after the page transition, causing a delay for banner height change
@@ -54,6 +57,14 @@ if (title) {
 	pageTitle = `${siteConfig.title} - ${siteConfig.subtitle}`;
 }
 
+// page titles per switchable language, read by applyLocalizedTitle()
+const localizedTitles = SITE_LANGS.map((l) => {
+	const localized =
+		l === "en" && titleEn ? `${titleEn} - ${siteConfig.title}` : pageTitle;
+	return { lang: l, title: localized };
+});
+const defaultUiLang = toSiteLang(siteConfig.lang);
+
 const favicons: Favicon[] =
 	siteConfig.favicon.length > 0 ? siteConfig.favicon : defaultFavicons;
 
@@ -73,12 +84,13 @@ const bannerOffset =
 ---
 
 <!DOCTYPE html>
-<html lang={siteLang} class="bg-[var(--page-bg)] transition text-[14px] md:text-[16px]"
+<html lang={siteLang} data-lang={defaultUiLang} class="bg-[var(--page-bg)] transition text-[14px] md:text-[16px]"
 	  data-overlayscrollbars-initialize
 >
 	<head>
 
 		<title>{pageTitle}</title>
+		{localizedTitles.map((t) => <meta name={`title-${t.lang}`} content={t.title} />)}
 
 		<meta charset="UTF-8" />
 		<meta name="description" content={description || pageTitle}>
@@ -137,6 +149,22 @@ const bannerOffset =
 			offset = offset - offset % 4;
 			document.documentElement.style.setProperty('--banner-height-extend', `${offset}px`);
 		</script>
+		<!-- Set the UI language before the page is rendered to avoid a flash -->
+		<script is:inline define:vars={{LANG_STORAGE_KEY, SITE_LANGS}}>
+			let uiLang = null;
+			try {
+				uiLang = localStorage.getItem(LANG_STORAGE_KEY);
+			} catch (e) {}
+			if (!SITE_LANGS.includes(uiLang)) {
+				// first visit: follow the browser language
+				uiLang = (navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en';
+			}
+			document.documentElement.dataset.lang = uiLang;
+			const localizedTitle = document.querySelector(`meta[name="title-${uiLang}"]`);
+			if (localizedTitle && localizedTitle.content) {
+				document.title = localizedTitle.content;
+			}
+		</script>
 		<style define:vars={{
 			configHue,
 			'page-width': `${PAGE_WIDTH}rem`,
@@ -192,6 +220,12 @@ const bannerOffset =
 		@apply opacity-0 -translate-y-16
 	}
 }
+
+/* Language switch: text is rendered in every language, only the active one is shown */
+html[data-lang="zh"] .lang-en,
+html[data-lang="en"] .lang-zh {
+	display: none !important;
+}
 </style>
 
 <script>
@@ -211,6 +245,7 @@ import {
 	MAIN_PANEL_OVERLAPS_BANNER_HEIGHT
 } from "../constants/constants";
 import { siteConfig } from '../config';
+import { applyLocalizedTitle } from '../i18n/lang';
 
 /* Preload fonts */
 // (async function() {
@@ -427,6 +462,9 @@ const setup = () => {
 		}
 	});
 	window.swup.hooks.on('page:view', () => {
+		// the new page's <title> is in the default language
+		applyLocalizedTitle()
+
 		// hide the temp high element when the transition is done
 		const heightExtend = document.getElementById('page-height-extend')
 		if (heightExtend) {

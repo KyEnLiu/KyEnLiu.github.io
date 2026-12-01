@@ -1,5 +1,6 @@
 import { siteConfig } from "../config";
 import type I18nKey from "./i18nKey";
+import type { SiteLang } from "./lang";
 import { en } from "./languages/en";
 import { es } from "./languages/es";
 import { id } from "./languages/id";
@@ -42,6 +43,17 @@ export function getTranslation(lang: string): Translation {
 	return map[lang.toLowerCase()] || defaultTranslation;
 }
 
+const siteLangMap: { [lang in SiteLang]: Translation } = {
+	zh: zh_TW,
+	en: en,
+};
+
+/** Translation for one of the visitor-switchable languages. */
+export function i18nFor(lang: SiteLang, key: I18nKey): string {
+	return (siteLangMap[lang] || defaultTranslation)[key];
+}
+
+/** Translation in the site's default language (config.ts). */
 export function i18n(key: I18nKey): string {
 	const lang = siteConfig.lang || "en";
 	return getTranslation(lang)[key];

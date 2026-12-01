@@ -6,14 +6,37 @@ import { url } from "../../utils/url-utils";
 interface Props {
 	class?: string;
 	headings: MarkdownHeading[];
+	headingsEn?: MarkdownHeading[]; // headings of the English version, if any
 }
 
-let { headings = [] } = Astro.props;
+let { headings = [], headingsEn } = Astro.props;
 
-let minDepth = 10;
-for (const heading of headings) {
-	minDepth = Math.min(minDepth, heading.depth);
+const maxLevel = siteConfig.toc.depth;
+
+function buildGroup(lang: string | undefined, list: MarkdownHeading[]) {
+	let minDepth = 10;
+	for (const heading of list) {
+		minDepth = Math.min(minDepth, heading.depth);
+	}
+	let heading1Count = 1;
+	return {
+		lang,
+		minDepth,
+		entries: list
+			.filter((heading) => heading.depth < minDepth + maxLevel)
+			.map((heading) => ({
+				heading,
+				// number badge, only for the top-level headings
+				index: heading.depth === minDepth ? heading1Count++ : 0,
+			})),
+	};
 }
+
+// one group per language version; without an English version the single
+// group is shown in every language
+const groups = headingsEn
+	? [buildGroup("zh", headings), buildGroup("en", headingsEn)]
+	: [buildGroup(undefined, headings)];
 
 const className = Astro.props.class;
 const isPostsRoute = Astro.url.pathname.startsWith(url("/posts/"));
@@ -26,17 +49,11 @@ const removeTailingHash = (text: string) => {
 
 	return text.substring(0, lastIndexOfHash);
 };
-
-let heading1Count = 1;
-
-const maxLevel = siteConfig.toc.depth;
 ---
 {isPostsRoute &&
 <table-of-contents class:list={[className, "group"]}>
-    {headings.filter((heading) => heading.depth < minDepth + maxLevel).map((heading) =>
-            <a href={`#${heading.slug}`} class="px-2 flex gap-2 relative transition w-full min-h-9 rounded-xl
-        hover:bg-[var(--toc-btn-hover)] active:bg-[var(--toc-btn-active)] py-2
-    ">
+    {groups.map(({ lang, minDepth, entries }) => entries.map(({ heading, index }) =>
+            <a href={`#${heading.slug}`} class:list={["px-2 flex gap-2 relative transition w-full min-h-9 rounded-xl hover:bg-[var(--toc-btn-hover)] active:bg-[var(--toc-btn-active)] py-2", lang && `lang-${lang}`]}>
                 <div class:list={["transition w-5 h-5 shrink-0 rounded-lg text-xs flex items-center justify-center font-bold",
                     {
                         "bg-[var(--toc-badge-bg)] text-[var(--btn-content)]": heading.depth == minDepth,
@@ -45,7 +62,7 @@ const maxLevel = siteConfig.toc.depth;
                     }
                 ]}
                 >
-                    {heading.depth == minDepth && heading1Count++}
+                    {heading.depth == minDepth && index}
                     {heading.depth == minDepth + 1 && <div class="transition w-2 h-2 rounded-[0.1875rem] bg-[var(--toc-badge-bg)]"></div>}
                     {heading.depth == minDepth + 2 && <div class="transition w-1.5 h-1.5 rounded-sm bg-black/5 dark:bg-white/10"></div>}
                 </div>
@@ -54,7 +71,7 @@ const maxLevel = siteConfig.toc.depth;
                     "text-30": heading.depth == minDepth + 2,
                 }]}>{removeTailingHash(heading.text)}</div>
             </a>
-    )}
+    ))}
     <div id="active-indicator" style="opacity: 0" class:list={[{'hidden': headings.length == 0}, "-z-10 absolute bg-[var(--toc-btn-hover)] left-0 right-0 rounded-xl transition-all " +
         "group-hover:bg-transparent border-2 border-[var(--toc-btn-hover)] group-hover:border-[var(--toc-btn-active)] border-dashed"]}></div>
 </table-of-contents>}
@@ -202,7 +219,9 @@ class TableOfContents extends HTMLElement {
 
     connectedCallback() {
         // wait for the onload animation to finish, which makes the `getBoundingClientRect` return correct values
-        const element = document.querySelector('.prose');
+        // a post can contain one `.prose` per language, only the visible one is animated
+        const proseElements = Array.from(document.querySelectorAll('.prose'));
+        const element = proseElements.find((el) => el.getClientRects().length > 0) ?? proseElements[0];
         if (element) {
             element.addEventListener('animationend', () => {
                 this.init();

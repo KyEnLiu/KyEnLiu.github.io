@@ -3,23 +3,39 @@
 import { getEntry, render } from "astro:content";
 import Markdown from "@components/misc/Markdown.astro";
 import I18nKey from "../i18n/i18nKey";
+import { SITE_LANGS, type SiteLang } from "../i18n/lang";
 import { i18n } from "../i18n/translation";
 import MainGridLayout from "../layouts/MainGridLayout.astro";
 
-const aboutPost = await getEntry("spec", "about");
+// One markdown file per switchable language: spec/about.md (zh), spec/about-en.md (en)
+const aboutSlugs: { [lang in SiteLang]: string } = {
+	zh: "about",
+	en: "about-en",
+};
 
-if (!aboutPost) {
-	throw new Error("About page content not found");
-}
-
-const { Content } = await render(aboutPost);
+const aboutContents = await Promise.all(
+	SITE_LANGS.map(async (lang) => {
+		const entry = await getEntry("spec", aboutSlugs[lang]);
+		if (!entry) {
+			throw new Error(
+				`About page content not found: spec/${aboutSlugs[lang]}.md`,
+			);
+		}
+		const { Content } = await render(entry);
+		return { lang, Content };
+	}),
+);
 ---
 <MainGridLayout title={i18n(I18nKey.about)} description={i18n(I18nKey.about)}>
     <div class="flex w-full rounded-[var(--radius-large)] overflow-hidden relative min-h-32">
         <div class="card-base z-10 px-9 py-6 relative w-full ">
-            <Markdown class="mt-2">
-                <Content />
-            </Markdown>
+            {aboutContents.map(({ lang, Content }) => (
+                <div class={`lang-${lang}`}>
+                    <Markdown class="mt-2">
+                        <Content />
+                    </Markdown>
+                </div>
+            ))}
         </div>
     </div>
 </MainGridLayout>

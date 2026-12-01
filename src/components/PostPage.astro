@@ -1,9 +1,11 @@
 ---
 import type { CollectionEntry } from "astro:content";
+import { getEnglishVersions } from "@utils/content-utils";
 import { getPostUrlBySlug } from "@utils/url-utils";
 import PostCard from "./PostCard.astro";
 
 const { page } = Astro.props;
+const englishVersions = await getEnglishVersions();
 
 let delay = 0;
 const interval = 50;
@@ -12,6 +14,7 @@ const interval = 50;
     {page.data.map((entry: CollectionEntry<"posts">) => (
         <PostCard
                 entry={entry}
+                entryEn={englishVersions.get(entry.slug)}
                 title={entry.data.title}
                 tags={entry.data.tags}
                 category={entry.data.category}

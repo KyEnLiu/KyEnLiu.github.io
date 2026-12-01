@@ -2,7 +2,8 @@
 import { onMount } from "svelte";
 
 import I18nKey from "../i18n/i18nKey";
-import { i18n } from "../i18n/translation";
+import { langStore } from "../i18n/lang";
+import { i18nFor } from "../i18n/translation";
 import { getPostUrlBySlug } from "../utils/url-utils";
 
 export let tags: string[];
@@ -16,6 +17,7 @@ const uncategorized = params.get("uncategorized");
 
 interface Post {
 	slug: string;
+	titleEn?: string;
 	data: {
 		title: string;
 		tags: string[];
@@ -99,7 +101,7 @@ onMount(async () => {
                     ></div>
                 </div>
                 <div class="w-[70%] md:w-[80%] transition text-left text-50">
-                    {group.posts.length} {i18n(group.posts.length === 1 ? I18nKey.postCount : I18nKey.postsCount)}
+                    {group.posts.length} {i18nFor($langStore, group.posts.length === 1 ? I18nKey.postCount : I18nKey.postsCount)}
                 </div>
             </div>
 
@@ -133,7 +135,7 @@ onMount(async () => {
                      group-hover:translate-x-1 transition-all group-hover:text-[var(--primary)]
                      text-75 pr-8 whitespace-nowrap overflow-ellipsis overflow-hidden"
                         >
-                            {post.data.title}
+                            {$langStore === "en" && post.titleEn ? post.titleEn : post.data.title}
                         </div>
 
                         <!-- tag list -->

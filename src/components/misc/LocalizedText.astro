@@ -1,0 +1,12 @@
+---
+/**
+ * Content text that may have an English version (e.g. a post title).
+ * Without one, the original text is shown in every language.
+ */
+interface Props {
+	zh: string;
+	en?: string;
+}
+const { zh, en } = Astro.props;
+---
+{en ? <Fragment><span class="lang-zh">{zh}</span><span class="lang-en">{en}</span></Fragment> : zh}
